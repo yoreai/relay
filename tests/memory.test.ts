@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readNotes, recallDigest, rememberNote } from "../src/memory.ts";
+import {
+  closeNote,
+  memoryPath,
+  memoryRepoKey,
+  openNotes,
+  readNotes,
+  recallDigest,
+  rememberNote,
+} from "../src/memory.ts";
 import { appendRun, newRunId } from "../src/runlog.ts";
 
 function makeRepo(): string {
@@ -42,6 +50,86 @@ describe("rememberNote / readNotes", () => {
     await rememberNote(repo, "root note");
     const fromSub = await readNotes(join(repo, "sub", "dir"));
     expect(fromSub.length).toBe(1);
+  });
+});
+
+describe("closeNote", () => {
+  test("hides a finished todo from recall while keeping the record on disk", async () => {
+    const repo = makeRepo();
+    await rememberNote(repo, "dogfood PR set open — review & merge", { kind: "todo" });
+    expect(await closeNote(repo, "dogfood PR")).toBe(1);
+
+    const d = await recallDigest(repo, { sessions: false });
+    expect(d).not.toContain("dogfood PR");
+    // append-only: the original note and its tombstone both remain readable
+    expect((await readNotes(repo)).length).toBe(2);
+  });
+
+  test("a note deposited after the tombstone re-opens the thread", async () => {
+    const repo = makeRepo();
+    await rememberNote(repo, "deploy blocked on cache");
+    await closeNote(repo, "deploy blocked");
+    await rememberNote(repo, "deploy blocked again after revert");
+
+    const d = await recallDigest(repo, { sessions: false });
+    expect(d).toContain("deploy blocked again after revert");
+    // the tombstone itself and the closed note stay invisible
+    expect((d.match(/deploy blocked/g) ?? []).length).toBe(1);
+  });
+
+  test("closes every earlier note containing the substring, not just the newest", async () => {
+    const repo = makeRepo();
+    await rememberNote(repo, "auth migration step one");
+    await rememberNote(repo, "auth migration step two");
+    expect(await closeNote(repo, "auth migration")).toBe(2);
+    expect(openNotes(await readNotes(repo)).length).toBe(0);
+  });
+
+  test("unknown target is a no-op that writes nothing; empty target is refused", async () => {
+    const repo = makeRepo();
+    await rememberNote(repo, "real note");
+    expect(await closeNote(repo, "does not exist")).toBe(0);
+    expect((await readNotes(repo)).length).toBe(1);
+    await expect(closeNote(repo, "   ")).rejects.toThrow(/empty/);
+  });
+
+  test("CLI wiring: relay remember --close retires the note in the current repo", async () => {
+    const repo = makeRepo();
+    await rememberNote(repo, "dogfood PR set open");
+    const cli = join(import.meta.dir, "..", "src", "cli.ts");
+    const proc = Bun.spawn(["bun", "run", cli, "remember", "--close", "dogfood PR"], {
+      cwd: repo,
+      env: { ...process.env },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, exit] = await Promise.all([
+      new Response(proc.stdout).text(),
+      proc.exited,
+    ]);
+    expect(exit).toBe(0);
+    expect(stdout).toContain("closed 1 note(s)");
+    expect(await recallDigest(repo, { sessions: false })).not.toContain("dogfood PR");
+  });
+
+  test("malformed lines and tombstones degrade instead of breaking recall", async () => {
+    const repo = makeRepo();
+    await rememberNote(repo, "keep me");
+    const path = memoryPath(await memoryRepoKey(repo));
+    appendFileSync(
+      path,
+      [
+        "{not json",
+        "null",
+        JSON.stringify({ ts: new Date().toISOString(), note: 42 }),
+        JSON.stringify({ ts: new Date().toISOString(), note: "fake", closes: 7 }),
+        JSON.stringify({ ts: new Date().toISOString(), note: "fake2", closes: "   " }),
+        "",
+      ].join("\n"),
+    );
+    const d = await recallDigest(repo, { sessions: false });
+    expect(d).toContain("keep me");
+    expect(d).not.toContain("fake");
   });
 });
 

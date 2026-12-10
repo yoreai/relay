@@ -20,8 +20,11 @@ import { recentSessions } from "./transcripts.ts";
 export type MemoryNote = {
   ts: string;
   note: string;
-  kind: string; // decision | todo | context | watchout | note
+  kind: string; // decision | todo | context | watchout | note | closed
   source: string; // mcp | cli
+  /** Tombstone: retires earlier notes whose text contains this substring.
+   * The record itself stays in memory.jsonl (the file is append-only). */
+  closes?: string;
 };
 
 const NOTE_KINDS = new Set(["decision", "todo", "context", "watchout", "note"]);
@@ -61,10 +64,36 @@ export async function rememberNote(
     kind,
     source: opts.source ?? "cli",
   };
-  const path = memoryPath(await memoryRepoKey(cwd));
+  appendRecord(memoryPath(await memoryRepoKey(cwd)), record);
+  return record;
+}
+
+/** Close every open note whose text contains `target`, returning how many were
+ * retired. Closing is itself an appended tombstone, not a rewrite — a finished
+ * todo must stop being recalled without erasing what the session recorded. */
+export async function closeNote(
+  cwd: string,
+  target: string,
+  opts: { source?: string } = {},
+): Promise<number> {
+  const needle = target.trim();
+  if (!needle) throw new Error("close target is empty — pass part of the note to close");
+  const closed = openNotes(await readNotes(cwd)).filter((n) => n.note.includes(needle)).length;
+  // Nothing matched: a tombstone that closes nothing is just noise.
+  if (closed === 0) return 0;
+  appendRecord(memoryPath(await memoryRepoKey(cwd)), {
+    ts: new Date().toISOString(),
+    note: needle,
+    kind: "closed",
+    source: opts.source ?? "cli",
+    closes: needle,
+  });
+  return closed;
+}
+
+function appendRecord(path: string, record: MemoryNote): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   appendFileSync(path, JSON.stringify(record) + "\n", { encoding: "utf8", mode: 0o600 });
-  return record;
 }
 
 export async function readNotes(cwd: string): Promise<MemoryNote[]> {
@@ -73,12 +102,38 @@ export async function readNotes(cwd: string): Promise<MemoryNote[]> {
   const notes: MemoryNote[] = [];
   for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean)) {
     try {
-      notes.push(JSON.parse(line) as MemoryNote);
+      const parsed = JSON.parse(line);
+      // A line can be valid JSON and still not be a note (null, a string,
+      // a record with a non-string note) — recall must not throw on it.
+      if (parsed && typeof parsed === "object" && typeof parsed.note === "string") {
+        notes.push(parsed as MemoryNote);
+      }
     } catch {
       // skip corrupt lines — memory must never fail recall
     }
   }
   return notes;
+}
+
+/** Replay the log in order, dropping notes retired by a later tombstone.
+ * Order matters: a note deposited after a close re-opens the thread. */
+export function openNotes(notes: MemoryNote[]): MemoryNote[] {
+  const open: MemoryNote[] = [];
+  for (const record of notes) {
+    if (!record || typeof record !== "object") continue;
+    if (Object.prototype.hasOwnProperty.call(record, "closes")) {
+      const needle = record.closes;
+      // Malformed tombstone: ignore it rather than surfacing as a note.
+      if (typeof needle !== "string" || !needle.trim()) continue;
+      const target = needle.trim();
+      for (let i = open.length - 1; i >= 0; i--) {
+        if (open[i]!.note.includes(target)) open.splice(i, 1);
+      }
+      continue;
+    }
+    open.push(record);
+  }
+  return open;
 }
 
 function timeAgo(iso: string): string {
@@ -177,8 +232,8 @@ export async function recallDigest(cwd: string, opts: RecallOptions = {}): Promi
     }
   }
 
-  // --- 3. notes: what sessions chose to keep ------------------------------
-  const notes = await readNotes(cwd);
+  // --- 3. notes: what sessions chose to keep (closed ones stay on disk) ---
+  const notes = openNotes(await readNotes(cwd));
   if (notes.length) {
     lines.push("", "## notes (deposited by past sessions)");
     const recent = notes.slice(-10);

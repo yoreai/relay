@@ -4,7 +4,7 @@ import { loadDirective } from "./directive.ts";
 import { runDoctor } from "./doctor.ts";
 import { freshnessHint } from "./freshness.ts";
 import { runInit } from "./init.ts";
-import { memoryRepoKey, recallDigest, rememberNote } from "./memory.ts";
+import { closeNote, memoryRepoKey, recallDigest, rememberNote } from "./memory.ts";
 import { hardenRelayDataDir } from "./paths.ts";
 import { isVerifyCommandTrusted, trustVerifyCommands } from "./settings.ts";
 import { resolveVerifyCommands } from "./verify.ts";
@@ -32,6 +32,7 @@ Usage:
   relay uninstall [--purge]      # deregister MCP everywhere (then: brew uninstall relay)
   relay recall                   # catch-up digest: git + relay work + notes + sessions
   relay remember "<note>" [--kind decision|todo|context|watchout]
+  relay remember --close "<part of an open note>"   # hide finished work from recall
   relay trust [--yes]            # review/approve this repo's committed verify commands
   relay status [id|--all]
   relay savings [--by-lane|--by-model|--json]
@@ -238,9 +239,28 @@ async function main(): Promise<void> {
       kind = rest[kindIdx + 1];
       rest.splice(kindIdx, 2);
     }
+    const closeIdx = rest.indexOf("--close");
+    if (closeIdx >= 0) {
+      const target = rest[closeIdx + 1];
+      rest.splice(closeIdx, target === undefined ? 1 : 2);
+      if (!target || target.startsWith("-") || rest.some((r) => !r.startsWith("-"))) {
+        console.error('usage: relay remember --close "<part of an open note>"');
+        process.exit(2);
+      }
+      const closed = await closeNote(cwd, target, { source: "cli" });
+      console.log(
+        closed === 0
+          ? `no open note matched "${target}" — nothing to close`
+          : `closed ${closed} note(s) — kept in memory.jsonl, no longer shown by \`relay recall\``,
+      );
+      return;
+    }
     const note = rest.filter((r) => !r.startsWith("-")).join(" ");
     if (!note) {
-      console.error('usage: relay remember "<one-line note>" [--kind decision|todo|context|watchout]');
+      console.error(
+        'usage: relay remember "<one-line note>" [--kind decision|todo|context|watchout]\n' +
+          '       relay remember --close "<part of an open note>"',
+      );
       process.exit(2);
     }
     const saved = await rememberNote(cwd, note, { kind, source: "cli" });
