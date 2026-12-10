@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A finished `[todo]` note can now be closed, so recall stops reporting done work as
+  open.** `relay remember` could only append; a completed todo lingered in every new
+  session's digest until the last-10 cap aged it out, which is the exact failure memory
+  exists to prevent (seen live: recall still showed "dogfood PR set open" next to a newer
+  note saying it had landed). `relay remember --close "<substring>"` appends a tombstone
+  record naming the open note(s) it retires — the log stays append-only and nothing is
+  rewritten — and recall replays tombstones in order before rendering, so a note deposited
+  after the close re-opens the thread. Closing matches notes only within this repo's memory
+  file; malformed tombstones and non-note JSON lines are skipped rather than crashing the
+  digest. Closing an unknown target writes nothing. See `src/memory.ts` (`closeNote`,
+  `openNotes`) and `tests/memory.test.ts`
+
 - **Every worker now carries the same standing method, whichever CLI serves it.** relay
   already injected three discipline rules into every worker prompt — recursion guard, no-op
   guard, read-only guard — each hardcoded after a real incident. The rest of the discipline

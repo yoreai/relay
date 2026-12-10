@@ -67,6 +67,7 @@ relay --dry-run "review auth.ts"    # see routing without running
 relay -i                            # interactive REPL
 relay recall                        # catch-up digest: git + relay work + notes + sessions
 relay remember "auth uses JWT now"  # deposit a durable note for future sessions
+relay remember --close "auth"       # retire a finished note so recall stops surfacing it
 relay savings --by-lane
 relay update                        # refresh the model catalog (facts, not policy)
 relay advise                        # cheaper same-class models for your tiers
@@ -155,7 +156,9 @@ local files only:
 1. **git** — branch, uncommitted changes, recent commits (works even if you never delegate)
 2. **relay runs** — what was delegated, what changed, what failed and needs a retry
 3. **notes** — durable one-liners past sessions deposited via `relay_remember`
-   ("decided: cursor-based pagination", "watch out: flaky auth test")
+   ("decided: cursor-based pagination", "watch out: flaky auth test"); finished ones are
+   retired with `relay remember --close "<substring>"` and stop appearing, though the
+   append-only log keeps them
 4. **recent sessions** — your recent asks to Cursor / Claude Code / Codex, read
    best-effort from the hosts' own local session files
 
