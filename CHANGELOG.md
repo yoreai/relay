@@ -39,6 +39,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fires when nothing is wrong is a warning people learn to skip. relay never runs the
   upgrade itself — the user's environment is theirs, same rule as `relay login`
 
+### Fixed
+
+- **`relay --dry-run` works before setup.** With no enabled CLI for the tier,
+  it labels the preferred route as policy only instead of sending newcomers
+  to a paid auth check. It skips OpenCode and Beads probes; real runs still
+  require an available backend.
+
 ## [0.13.1] — 2026-07-29
 
 ### Fixed

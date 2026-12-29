@@ -93,12 +93,15 @@ export async function runTask(opts: RunOpts): Promise<RunOutcome> {
   const available = opts.backendOverride ? undefined : availableBackends();
   // Installed ≠ servable for multi-provider CLIs — fetched once per run;
   // fail-open: a failed probe yields an allow-all predicate, no filtering.
-  const servable = available?.has("opencode")
+  const servable = !opts.dryRun && available?.has("opencode")
     ? servablePredicate(await servableModels("opencode"))
     : undefined;
 
   let tierName = decision.tier;
-  let tier = resolveTier(directive, tierName, available, servable);
+  // Preview policy before setup, but never relax availability for execution.
+  const policyOnly = opts.dryRun && available &&
+    !directive.tiers[tierName]?.some((candidate) => available.has(candidate.backend));
+  let tier = resolveTier(directive, tierName, policyOnly ? undefined : available, servable);
   if (opts.backendOverride) {
     tier = { ...tier, backend: opts.backendOverride as typeof tier.backend };
   }
@@ -107,6 +110,7 @@ export async function runTask(opts: RunOpts): Promise<RunOutcome> {
     const context = await assembleContext(brief, {
       cwd,
       budgetChars: directive.context_budget_chars,
+      skipBeads: true,
     });
     return {
       id: "dry-run",
@@ -122,7 +126,9 @@ export async function runTask(opts: RunOpts): Promise<RunOutcome> {
       output: [
         `lane: ${decision.lane.name}`,
         `tier: ${tierName} → ${tier.backend}/${tier.model}` +
-          (tier.fallback ? " (fallback — preferred backend not installed)" : ""),
+          (tier.fallback ? " (fallback — preferred backend unavailable)" : "") +
+          (policyOnly ? " (policy only — no enabled backend available for this tier)" : "") +
+          (tier.backend === "opencode" && !policyOnly ? " (model availability not checked)" : ""),
         `write: ${decision.lane.write}` +
           (loaded.clampedWrites.includes(decision.lane.name)
             ? " (clamped from worktree — repo-committed directive)"

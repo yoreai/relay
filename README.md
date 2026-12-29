@@ -51,10 +51,23 @@ From source (Bun required):
 ```bash
 git clone git@github.com:yoreai/relay.git && cd relay
 bun install
-bun run src/cli.ts doctor
+bun run src/cli.ts --dry-run "review auth.ts"
 ```
 
 ## Quick use
+
+Try routing before setup, without signing in or spending tokens:
+
+```bash
+relay --dry-run "review auth.ts"
+```
+
+With the default rules this selects the `review` lane and `write: none`.
+If no enabled CLI can serve the tier, `policy only` shows the preferred
+route, not a runnable backend. Dry runs skip OpenCode model discovery and
+Beads context, so the final model and context size may differ on a real run.
+
+For real tasks, `setup` and `doctor` make model calls to check sign-in:
 
 ```bash
 relay setup                         # probe your tools, guide sign-ins, register MCP
@@ -63,7 +76,6 @@ relay login cursor                  # run a tool's sign-in flow (pops your brows
 relay init                          # write ~/.config/relay/router.yaml
 relay doctor                        # backends found? tier resolution on this machine?
 relay "fix the flaky retry test"   # route → run → verify → receipt
-relay --dry-run "review auth.ts"    # see routing without running
 relay -i                            # interactive REPL
 relay recall                        # catch-up digest: git + relay work + notes + sessions
 relay remember "auth uses JWT now"  # deposit a durable note for future sessions

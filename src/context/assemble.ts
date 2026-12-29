@@ -8,6 +8,8 @@ export type AssembleOpts = {
   budgetChars: number;
   widen?: boolean;
   namedFiles?: string[];
+  /** Dry runs must not launch the optional Beads CLI. */
+  skipBeads?: boolean;
 };
 
 export async function assembleContext(
@@ -40,7 +42,7 @@ export async function assembleContext(
     }
   }
 
-  const beads = await pullBeadsContext(opts.cwd);
+  const beads = opts.skipBeads ? null : await pullBeadsContext(opts.cwd);
   if (beads) chunks.push(beads);
 
   if (brief.context) chunks.unshift(`## caller context\n${brief.context}`);
