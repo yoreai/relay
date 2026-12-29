@@ -60,31 +60,61 @@ describe("savings", () => {
     expect(withCache!.savedUsd).toBeGreaterThan(without!.savedUsd);
   });
 
-  // A gateway that resells a model at its own card makes "the model's price"
-  // ambiguous, and receipts may not guess: zen serves sonnet-5 at 2/10 where
-  // Anthropic lists 3/15, so pricing a zen run off the vendor card overstated
-  // it by a third.
+  // Zen and Anthropic now agree on Sonnet 5. Sol still has distinct cards.
   test("a reselling backend is priced at its own rate, not the vendor's", () => {
     const prices = loadPrices(joinRoot());
-    const usage = { tokensIn: 1_000_000, tokensOut: 1_000_000, estimated: false };
+    const usage = {
+      tokensIn: 100_000,
+      tokensOut: 10_000,
+      tokensCacheRead: 50_000,
+      estimated: false,
+    };
     const viaZen = makeReceipt({
       prices,
-      usedModel: "sonnet-5",
+      usedModel: "gpt-5.6-sol",
       usedBackend: "opencode",
       baselineModel: "fable-5-high",
       usage,
     });
     const viaVendor = makeReceipt({
       prices,
-      usedModel: "sonnet-5",
-      usedBackend: "claude",
+      usedModel: "gpt-5.6-sol",
+      usedBackend: "codex",
       baselineModel: "fable-5-high",
       usage,
     });
-    expect(viaZen!.costUsedUsd).toBeCloseTo(12, 5); // 2 + 10
-    expect(viaVendor!.costUsedUsd).toBeCloseTo(18, 5); // 3 + 15
+    expect(viaZen!.costUsedUsd).toBeCloseTo(0.62, 5); // 0.40 + 0.20 + 0.02
+    expect(viaVendor!.costUsedUsd).toBeCloseTo(0.825, 5); // 0.50 + 0.30 + 0.025
     // …and the cheaper serving therefore shows the larger saving
     expect(viaZen!.savedUsd).toBeGreaterThan(viaVendor!.savedUsd);
+  });
+
+  test("Sonnet 5 costs the same via Zen and Claude", () => {
+    const prices = loadPrices(joinRoot());
+    for (const usedBackend of ["opencode", "claude"]) {
+      const receipt = makeReceipt({
+        prices,
+        usedBackend,
+        usedModel: "sonnet-5",
+        baselineModel: "fable-5-high",
+        usage: { tokensIn: 100_000, tokensOut: 10_000, estimated: false },
+      });
+      expect(receipt!.costUsedUsd).toBeCloseTo(0.3, 5);
+    }
+  });
+
+  test("Grok 4.5 cache reads use the serving backend's card", () => {
+    const prices = loadPrices(joinRoot());
+    for (const [usedBackend, cost] of [["grok", 0.23], ["opencode", 0.23], ["cursor", 0.25]] as const) {
+      const receipt = makeReceipt({
+        prices,
+        usedBackend,
+        usedModel: "grok-4.5",
+        baselineModel: "fable-5-high",
+        usage: { tokensIn: 100_000, tokensOut: 0, tokensCacheRead: 100_000, estimated: false },
+      });
+      expect(receipt!.costUsedUsd).toBeCloseTo(cost, 5);
+    }
   });
 
   test("a backend with no override falls back to the vendor rate", () => {
@@ -109,25 +139,25 @@ describe("savings", () => {
 
   test("the baseline stays at vendor rates — nobody served the counterfactual", () => {
     const prices = loadPrices(joinRoot());
-    // sonnet-5 as baseline must cost the same whether or not the *used* model
+    // Sol as baseline must cost the same whether or not the *used* model
     // happened to run through a reselling backend
-    const usage = { tokensIn: 1_000_000, tokensOut: 1_000_000, estimated: false };
+    const usage = { tokensIn: 100_000, tokensOut: 10_000, estimated: false };
     const a = makeReceipt({
       prices,
       usedModel: "gpt-5.6-luna",
       usedBackend: "opencode",
-      baselineModel: "sonnet-5",
+      baselineModel: "gpt-5.6-sol",
       usage,
     });
     const b = makeReceipt({
       prices,
       usedModel: "gpt-5.6-luna",
       usedBackend: "codex",
-      baselineModel: "sonnet-5",
+      baselineModel: "gpt-5.6-sol",
       usage,
     });
-    expect(a!.costBaselineUsd).toBeCloseTo(18, 5);
-    expect(b!.costBaselineUsd).toBeCloseTo(18, 5);
+    expect(a!.costBaselineUsd).toBeCloseTo(0.8, 5);
+    expect(b!.costBaselineUsd).toBeCloseTo(0.8, 5);
   });
 
   test("cheaper baseline is reported honestly, not as $0.00 saved", () => {

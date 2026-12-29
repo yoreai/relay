@@ -19,7 +19,6 @@ tiers:
     - { backend: gemini, model: gemini-3-flash }
     - { backend: codex, model: gpt-5.6-luna }
     - { backend: kimi, model: kimi-k2.7-code }
-    - { backend: opencode, model: gemini-3-flash }
   work:
     - { backend: cursor, model: composer-2.5 }
     - { backend: cursor, model: glm-5.2 }
@@ -28,7 +27,6 @@ tiers:
     - { backend: codex, model: gpt-5.6-sol }
     - { backend: gemini, model: gemini-3.1-pro }
     - { backend: kimi, model: kimi-k2.7-code }
-    - { backend: opencode, model: glm-5.2 }
   fast:
     - { backend: cursor, model: composer-2.5 }
     - { backend: cursor, model: grok-4.5-fast }
@@ -36,7 +34,6 @@ tiers:
     - { backend: gemini, model: gemini-3-flash }
     - { backend: codex, model: gpt-5.6-luna }
     - { backend: kimi, model: kimi-k2.7-code-highspeed }
-    - { backend: opencode, model: gemini-3-flash }
   review:
     - { backend: cursor, model: opus-5, effort: high }
     - { backend: claude, model: opus-5 }

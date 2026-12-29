@@ -87,7 +87,12 @@ function opencodeReachable(
   const reachable = new Map<string, string>();
   for (const id of servable) {
     const catalogId = opencodeCatalogId(id);
-    if (!catalogId || !catalog.models[catalogId]) continue;
+    if (!catalogId) continue;
+    const model = catalog.models[catalogId];
+    if (!model) continue;
+    // A cached probe may predate a Zen retirement. Other providers can
+    // still serve this slug; keep their explicit provider/model pins.
+    if (id.startsWith("opencode/") && !model.backends.includes("opencode")) continue;
     const prev = reachable.get(catalogId);
     if (!prev || id.startsWith("opencode/")) reachable.set(catalogId, id);
   }

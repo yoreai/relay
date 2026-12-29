@@ -19,7 +19,6 @@ tiers:
     - { backend: gemini, model: gemini-3-flash }
     - { backend: codex, model: gpt-5.6-luna }
     - { backend: kimi, model: kimi-k2.7-code }
-    - { backend: opencode, model: gemini-3-flash }
   work:
     - { backend: cursor, model: composer-2.5 }
     - { backend: cursor, model: glm-5.2 }
@@ -28,7 +27,6 @@ tiers:
     - { backend: codex, model: gpt-5.6-sol }
     - { backend: gemini, model: gemini-3.1-pro }
     - { backend: kimi, model: kimi-k2.7-code }
-    - { backend: opencode, model: glm-5.2 }
   fast:
     - { backend: cursor, model: composer-2.5 }
     - { backend: cursor, model: grok-4.5-fast }
@@ -36,7 +34,6 @@ tiers:
     - { backend: gemini, model: gemini-3-flash }
     - { backend: codex, model: gpt-5.6-luna }
     - { backend: kimi, model: kimi-k2.7-code-highspeed }
-    - { backend: opencode, model: gemini-3-flash }
   review:
     - { backend: cursor, model: opus-5, effort: high }
     - { backend: claude, model: opus-5 }
@@ -104,35 +101,34 @@ bytes_per_token: 4
 `;
 
 export const EMBEDDED_CATALOG_YAML = `version: 1
-updated: "2026-07-27"
+updated: "2026-12-28"
 classes: [nano, cheap, workhorse, opus-class, frontier]
 models:
   gpt-5.6-luna:
     class: nano
-    in: 1.0
-    out: 6.0
-    cache_read: 0.10
+    in: 0.20
+    out: 1.20
+    cache_read: 0.02
     backends: [cursor, codex, opencode]
   gemini-3-flash:
     class: cheap
     fast: true
-    in: 0.30
-    out: 2.50
-    backends: [gemini, cursor, opencode]
-    backend_prices: { opencode: { in: 0.50, out: 3.0, cache_read: 0.05 } }
+    in: 0.50
+    out: 3.0
+    cache_read: 0.05
+    backends: [gemini, cursor]
   haiku-4.5:
     class: cheap
-    in: 0.80
-    out: 4.0
-    cache_read: 0.08
+    in: 1.0
+    out: 5.0
+    cache_read: 0.10
     backends: [claude, opencode]
-    backend_prices: { opencode: { in: 1.0, out: 5.0, cache_read: 0.10 } }
   glm-5.2:
     class: workhorse
     in: 1.40
     out: 4.40
     cache_read: 0.26
-    backends: [cursor, opencode]
+    backends: [cursor]
   composer-2.5:
     # workhorse on independent evidence (reviewed 2026-07-24): 3rd on Artificial
     # Analysis's Coding Agent Index (62) behind only opus-4.7-max (66) and
@@ -143,34 +139,36 @@ models:
     # ~13pp on Terminal-Bench, so shell-heavy work is not its strength.
     class: workhorse
     fast: true
-    in: 0.90
-    out: 3.60
+    in: 0.50
+    out: 2.50
+    cache_read: 0.20
     backends: [cursor]
   grok-4.5:
     class: workhorse
     in: 2.0
     out: 6.0
-    cache_read: 0.50
+    cache_read: 0.30
     backends: [cursor, grok, opencode]
+    backend_prices: { cursor: { in: 2.0, out: 6.0, cache_read: 0.50 } }
   grok-4.5-fast:
     class: workhorse
     fast: true
     in: 4.0
     out: 18.0
     backends: [cursor, grok]
+    backend_prices: { cursor: { in: 4.0, out: 18.0, cache_read: 1.0 } }
   sonnet-5:
     class: workhorse
-    in: 3.0
-    out: 15.0
-    cache_read: 0.30
+    in: 2.0
+    out: 10.0
+    cache_read: 0.20
     backends: [claude, cursor, opencode]
-    backend_prices: { opencode: { in: 2.0, out: 10.0, cache_read: 0.20 } }
   gemini-3.1-pro:
     class: opus-class
-    in: 2.50
-    out: 15.0
-    backends: [gemini, cursor, opencode]
-    backend_prices: { opencode: { in: 2.0, out: 12.0, cache_read: 0.20 } }
+    in: 2.0
+    out: 12.0
+    cache_read: 0.20
+    backends: [gemini, cursor]
   opus-4.8-high:
     class: opus-class
     in: 5.0
@@ -181,7 +179,9 @@ models:
     class: opus-class
     in: 5.0
     out: 30.0
+    cache_read: 0.50
     backends: [cursor, codex, opencode]
+    backend_prices: { opencode: { in: 4.0, out: 20.0, cache_read: 0.40 } }
   opus-5:
     # frontier on evidence, not vibes (2026-07-24): within 0.5pp of fable-5 on
     # CursorBench 3.2 at max effort for ~half the cost per task, 3x the

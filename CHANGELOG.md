@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Receipts use standard text rates for GPT-5.6 Luna and Sol, Gemini 3 Flash
+  and 3.1 Pro, Haiku 4.5, Sonnet 5 and Composer 2.5.** Sonnet's announced
+  price increase never took effect. OpenCode Zen charges less for Sol than
+  OpenAI, while Cursor charges more for Grok 4.5 cache reads than the API.
+- **Removed retired OpenCode Zen routes.** Zen dropped Gemini 3 Flash,
+  Gemini 3.1 Pro and GLM 5.2. The new starter leaves `cheap`, `work` and
+  `fast` without an OpenCode fallback instead of substituting a model.
+  Existing routers stay untouched. `relay advise` ignores stale Zen listings
+  for retired models while retaining other providers' explicit pins.
+
 ### Added
 
 - **Every worker now carries the same standing method, whichever CLI serves it.** relay

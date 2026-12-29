@@ -24,10 +24,8 @@ const CatalogModelSchema = z.object({
   /**
    * Rates for backends that resell this model at their own price rather than
    * the vendor's. A model has one identity but not always one rate card:
-   * OpenCode's zen gateway serves claude-sonnet-5 at 2/10 where Anthropic
-   * lists 3/15, and gemini-3-flash at 0.5/3 where Google lists 0.30/2.50.
-   * Pricing every zen run off the vendor card put receipts off by up to ~40%
-   * in both directions, which is the one thing a receipt may never do.
+   * OpenCode Zen discounts GPT-5.6 Sol, while Cursor charges more than
+   * the Grok 4.5 API for cache reads.
    *
    * Only list a backend that actually differs — an absent entry means "same
    * as the vendor rate above", so a normal model stays two lines long. This
@@ -137,9 +135,8 @@ export function blendedCost(m: { in: number; out: number }): number {
 
 /**
  * `blendedCost` for a model as a given backend serves it. Advise compares
- * candidates across backends, so quoting a gateway-served pick at the vendor
- * card would promise a saving the user doesn't get — and in zen's case
- * overstate it, since two of its cheap models cost more than the vendor's.
+ * candidates across backends, so a vendor-only comparison can miss a
+ * gateway discount or promise a saving the user doesn't get.
  */
 export function blendedCostVia(m: CatalogModel, backend?: string): number {
   return blendedCost((backend && m.backend_prices?.[backend]) || m);
