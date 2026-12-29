@@ -61,6 +61,16 @@ default_lane: quickfix
 const installed = new Set(["cursor", "opencode"]);
 
 describe("advise availability nudges", () => {
+  test("a stale Zen listing cannot displace an active custom provider pin", () => {
+    const retired = structuredClone(catalog);
+    retired.models["glm-5.2"]!.backends = ["zai"];
+    const stale = new Set(["opencode/glm-5.2"]);
+    expect(adviseTiers(directive, retired, installed, {}, stale)).toEqual([]);
+    stale.add("zai/glm-5.2");
+    const [s] = adviseTiers(directive, retired, installed, {}, stale);
+    expect(s?.pin).toBe("- { backend: opencode, model: zai/glm-5.2 }");
+  });
+
   test("zen-servable model: nudge with canonical pin and zen evidence", () => {
     const suggestions = adviseTiers(
       directive,

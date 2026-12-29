@@ -116,8 +116,8 @@ org hasn't approved (change anytime: `relay backends enable|disable <tool>`).
    kimi notes: `kimi-k2.6` is
    open-platform only — pin your provider alias (e.g. `moonshotai/kimi-k2.6`); `kimi-k3`
    takes `effort: low|high|max` per tier. opencode routes through its built-in zen provider
-   (`opencode/<model>`), and relay only routes there for models your opencode can actually
-   serve; to use another provider, pin its `provider/model` id in router.yaml
+   (`opencode/<model>`). Relay filters candidates using `opencode models` when
+   available. A failed probe can reuse a stale list or leave candidates unfiltered.
 4. **Verify → widen → escalate** — thin briefs that self-heal before spending frontier tokens
 5. **Receipt** — savings as a named counterfactual: what the same tokens would have cost on
    your `baseline` model. The default is `opus-5`, deliberately the same model relay's own
@@ -125,6 +125,18 @@ org hasn't approved (change anytime: `relay backends enable|disable <tool>`).
    would inflate the number. Set it in `router.yaml` to whatever you'd otherwise run.
    Measured from backend-reported tokens for cursor/claude, byte-estimated `[estimated]`
    otherwise
+
+**OpenCode only?** [Zen retired](https://opencode.ai/docs/zen/#deprecated-models)
+Gemini 3 Flash, Gemini 3.1 Pro and GLM 5.2. The starter still covers `nano`,
+`review` and `deep` through Zen. For `cheap`, `work` (including quick fixes and
+builds) and `fast`, enable another listed backend or add an `opencode` entry
+with a `provider/model` ID from `opencode models` to each tier you use.
+Relay won't substitute a different model for you.
+
+`relay update` refreshes the catalog, not your router or the binary's embedded
+defaults. If you already have `~/.config/relay/router.yaml`, review its Zen
+entries manually. Keep explicit pins for other providers and don't remove the
+last candidate in a tier without choosing a replacement.
 
 Edits land in your working tree as ordinary uncommitted changes — exactly like your
 agent's own edits, nothing staged or committed for you. Walkaway lanes work in an
