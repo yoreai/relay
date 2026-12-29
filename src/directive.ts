@@ -203,9 +203,11 @@ export function resolveTier(
   }
 
   const wanted = [...new Set(candidates.map((c) => c.backend))].join(", ");
+  const hint = available.has("opencode")
+    ? "Run `opencode models` and pin an available provider/model for this tier in router.yaml, or enable another listed backend."
+    : "Run `relay doctor` to see what's installed.";
   throw new Error(
-    `tier "${tierName}": no candidate backend available (needs one of: ${wanted}). ` +
-      `Run \`relay doctor\` to see what's installed.`,
+    `tier "${tierName}": no candidate backend available (needs one of: ${wanted}). ${hint}`,
   );
 }
 
